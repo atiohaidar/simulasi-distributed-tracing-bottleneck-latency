@@ -1,0 +1,54 @@
+version: '3.8'
+
+# Opsional: Jika ingin menjalankan via Docker Compose.
+# Untuk menjalankan TANPA Docker (100% Native Node.js + Jaeger binary), cukup jalankan: npm start
+
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    container_name: jaeger-tracing-ui
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686" # Jaeger Web UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
+  service-c:
+    build: .
+    container_name: service-c-payment-db
+    command: ["node", "src/service-c.js"]
+    environment:
+      - PORT_C=3003
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    ports:
+      - "3003:3003"
+    depends_on:
+      - jaeger
+
+  service-b:
+    build: .
+    container_name: service-b-order-service
+    command: ["node", "src/service-b.js"]
+    environment:
+      - PORT_B=3002
+      - SERVICE_C_URL=http://service-c:3003
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    ports:
+      - "3002:3002"
+    depends_on:
+      - service-c
+
+  service-a:
+    build: .
+    container_name: service-a-api-gateway
+    command: ["node", "src/service-a.js"]
+    environment:
+      - PORT_A=3001
+      - SERVICE_B_URL=http://service-b:3002
+      - JAEGER_UI_URL=http://localhost:16686
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318/v1/traces
+    ports:
+      - "3001:3001"
+    depends_on:
+      - service-b

@@ -1,0 +1,28 @@
+{
+  "name": "distributed-tracing-bottleneck-simulation",
+  "version": "1.0.0",
+  "description": "Prototype simulasi Distributed Tracing untuk melacak network latency bottleneck dan cascading failure lintas microservice (Service A -> Service B -> Service C) menggunakan Node.js, Express, OpenTelemetry, dan Jaeger.",
+  "main": "src/service-a.js",
+  "scripts": {
+    "setup:jaeger": "node scripts/setup-jaeger.js",
+    "prestart": "node scripts/free-ports.js",
+    "start": "concurrently -n JAEGER,SVC-A,SVC-B,SVC-C -c magenta,cyan,yellow,green \"node scripts/start-jaeger.js\" \"node src/service-a.js\" \"node src/service-b.js\" \"node src/service-c.js\"",
+    "start:services": "concurrently -n SVC-A,SVC-B,SVC-C -c cyan,yellow,green \"node src/service-a.js\" \"node src/service-b.js\" \"node src/service-c.js\"",
+    "start:jaeger": "node scripts/start-jaeger.js",
+    "start:a": "node src/service-a.js",
+    "start:b": "node src/service-b.js",
+    "start:c": "node src/service-c.js",
+    "simulate": "node scripts/simulate-traffic.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.52.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.54.0",
+    "@opentelemetry/resources": "^1.27.0",
+    "@opentelemetry/sdk-node": "^0.54.0",
+    "@opentelemetry/sdk-trace-base": "^1.27.0",
+    "@opentelemetry/semantic-conventions": "^1.27.0",
+    "concurrently": "^9.0.1",
+    "express": "^4.21.1"
+  }
+}

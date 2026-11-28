@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Distributed Tracing — Bottleneck Latency & Cascading Failure</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--panel-border);
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+    .jaeger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      color: white;
+      text-decoration: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .jaeger-btn:hover { transform: translateY(-1px); opacity: 0.95; }
+
+    /* Architecture Chain */
+    .arch-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .arch-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+    .arch-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .node-box {
+      flex: 1;
+      min-width: 200px;
+      background: #0b1120;
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 14px;
+      position: relative;
+    }
+    .node-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .node-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: #064e3b;
+      color: #34d399;
+    }
+    .badge.down {
+      background: #7f1d1d;
+      color: #fca5a5;
+    }
+    .node-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .arrow {
+      font-size: 1.3rem;
+      color: var(--cyan);
+      font-weight: bold;
+    }
+
+    /* Controls Grid */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .sim-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .sim-card h3 {
+      font-size: 1.02rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sim-card p {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .sim-btn {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: white;
+      transition: opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .sim-btn:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    .sim-btn:disabled { opacity: 0.5; cursor: wait; }
+    .btn-normal { background: var(--green); }
+    .btn-latency { background: var(--amber); color: #0f172a; }
+    .btn-error { background: var(--red); }
+    .btn-timeout { background: var(--purple); }
+
+    /* Output Comparison Section */
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 860px) {
+      .results-grid { grid-template-columns: 1fr; }
+    }
+    .result-panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .panel-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+    .terminal-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 14px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      min-height: 190px;
+      white-space: pre-wrap;
+    }
+
+    /* Waterfall Preview inside UI */
+    .waterfall-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 190px;
+    }
+    .wf-row {
+      margin-bottom: 10px;
+    }
+    .wf-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      margin-bottom: 3px;
+      font-family: 'Consolas', monospace;
+    }
+    .wf-track {
+      width: 100%;
+      height: 16px;
+      background: #1e293b;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .wf-bar {
+      height: 100%;
+      border-radius: 4px;
+      position: absolute;
+    }
+    .trace-link-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(6, 182, 212, 0.1);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .trace-id-code {
+      font-family: 'Consolas', monospace;
+      font-size: 0.83rem;
+      color: #67e8f9;
+    }
+    .open-trace-btn {
+      background: var(--cyan);
+      color: #090d16;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.84rem;
+      padding: 7px 14px;
+      border-radius: 6px;
+    }
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .history-table th, .history-table td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+    .history-table th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🔍 Simulasi Distributed Tracing: Bottleneck Latency & Cascading Failure</h1>
+        <p class="subtitle">Membuktikan bagaimana OpenTelemetry + Jaeger melacak bottleneck & kegagalan beruntun lintas layanan yang tidak terlihat di log biasa.</p>
+      </div>
+      <a href="http://localhost:16686" target="_blank" class="jaeger-btn">
+        📊 Buka Dashboard Jaeger UI (:16686) ↗
+      </a>
+    </header>
+
+    <!-- Architecture Topology -->
+    <div class="arch-card">
+      <div class="arch-title">Topologi Microservices & Status Live</div>
+      <div class="arch-flow">
+        <div class="node-box">
+          <div class="node-header">
+            <span class="node-name" style="color:#38bdf8;">Service A (API Gateway)</span>
+            <span id="status-a" class="badge">UP :3001</span>
+          </div>
+          <div class="node-desc">Menerima request user (<code>/api/checkout</code>), cek auth, lalu memanggil Service B.</div>
+        </div>
+        <div class="arrow">➔</div>
+        <div class="node-box">
+          <div class="node-header">
+            <span class="node-name" style="color:#facc15;">Service B (Order Service)</span>
+            <span id="status-b" class="badge">UP :3002</span>
+          </div>
+          <div class="node-desc">Validasi order & kunci stok (<code>/orders/create</code>), lalu memanggil Service C.</div>
+        </div>
+        <div class="arrow">➔</div>
+        <div class="node-box">
+          <div class="node-header">
+            <span class="node-name" style="color:#4ade80;">Service C (Payment / DB)</span>
+            <span id="status-c" class="badge">UP :3003</span>
+          </div>
+          <div class="node-desc">Query PostgreSQL & Payment Gateway (<code>/payments/charge</code>). Titik injeksi latency/error!</div>
+        </div>
+        <div class="arrow">➔</div>
+        <div class="node-box" style="border-color:#06b6d4;">
+          <div class="node-header">
+            <span class="node-name" style="color:#c084fc;">Jaeger OTLP Collector</span>
+            <span id="status-j" class="badge">UP :16686</span>
+          </div>
+          <div class="node-desc">Menerima span OpenTelemetry via OTLP HTTP (<code>:4318</code>) & merender Waterfall Trace.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Simulation Trigger Buttons -->
+    <div class="controls-grid">
+      <div class="sim-card">
+        <div>
+          <h3 style="color:var(--green);">✅ 1. Normal Request</h3>
+          <p style="margin-top:6px;">Semua microservice berjalan normal tanpa hambatan. Total waktu respons sekitar ~60-90ms.</p>
+        </div>
+        <button class="sim-btn btn-normal" onclick="triggerSimulation('normal')">
+          Jalankan Normal Flow
+        </button>
+      </div>
+
+      <div class="sim-card">
+        <div>
+          <h3 style="color:var(--amber);">🐢 2. Latency Bottleneck (+2s)</h3>
+          <p style="margin-top:6px;">Menambahkan <code>sleep(2000)</code> pada <b>Service C</b> (simulasi unindexed DB query / slow payment API).</p>
+        </div>
+        <button class="sim-btn btn-latency" onclick="triggerSimulation('latency')">
+          Simulasikan Sleep(2000ms) di Service C
+        </button>
+      </div>
+
+      <div class="sim-card">
+        <div>
+          <h3 style="color:var(--red);">💥 3. Cascading Failure (500)</h3>
+          <p style="margin-top:6px;"><b>Service C</b> mengalami fatal error (DB connection pool exhausted) yang merambat ke Service B & Service A.</p>
+        </div>
+        <button class="sim-btn btn-error" onclick="triggerSimulation('error')">
+          Simulasikan Error di Service C
+        </button>
+      </div>
+
+      <div class="sim-card">
+        <div>
+          <h3 style="color:var(--purple);">⏱️ 4. Cascading Timeout</h3>
+          <p style="margin-top:6px;"><b>Service C</b> lambat (2.5s), sedangkan <b>Service B</b> memutus koneksi pada batas timeout 1.0s (HTTP 504).</p>
+        </div>
+        <button class="sim-btn btn-timeout" onclick="triggerSimulation('timeout')">
+          Simulasikan Network Timeout
+        </button>
+      </div>
+    </div>
+
+    <!-- Side-by-side Comparison: Traditional Log vs Distributed Tracing -->
+    <div class="results-grid">
+      <div class="result-panel">
+        <div class="panel-header">
+          <span class="panel-title">📄 Apa yang Terlihat di Log Biasa (Service A)</span>
+          <span style="font-size:0.78rem; color:var(--muted);">Tanpa Distributed Tracing</span>
+        </div>
+        <div id="traditional-log" class="terminal-box">Klik salah satu tombol skenario di atas untuk melihat perbandingan antara Log Biasa vs Distributed Tracing...</div>
+      </div>
+
+      <div class="result-panel">
+        <div class="panel-header">
+          <span class="panel-title">📊 Apa yang Diungkap oleh OpenTelemetry & Jaeger</span>
+          <span id="duration-badge" style="font-size:0.8rem; color:var(--cyan); font-weight:700;">Ready</span>
+        </div>
+        <div id="waterfall-preview" class="waterfall-box">
+          <div style="color:var(--muted); font-size:0.85rem;">Visualisasi ringkas waterfall span akan tampil di sini beserta tautan langsung ke trace tersebut di Jaeger UI.</div>
+        </div>
+        <div id="trace-link-container" class="trace-link-box" style="display:none;">
+          <div>
+            <div style="font-size:0.75rem; color:var(--muted);">OpenTelemetry Trace ID:</div>
+            <div id="trace-id-text" class="trace-id-code">-</div>
+          </div>
+          <a id="jaeger-trace-link" href="http://localhost:16686" target="_blank" class="open-trace-btn">
+            Buka Waterfall di Jaeger UI ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trace History Table -->
+    <div class="arch-card">
+      <div class="arch-title">Riwayat Simulasi Trace (Klik link untuk membuka langsung di Jaeger UI)</div>
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Waktu</th>
+            <th>Order ID</th>
+            <th>Skenario</th>
+            <th>HTTP Status</th>
+            <th>Total Durasi</th>
+            <th>Trace ID (Jaeger Link)</th>
+          </tr>
+        </thead>
+        <tbody id="history-body">
+          <tr>
+            <td colspan="6" style="color:var(--muted); text-align:center;">Belum ada simulasi yang dijalankan.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const historyRows = [];
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        updateBadge('status-a', data.serviceA.status, ':3001');
+        updateBadge('status-b', data.serviceB.status, ':3002');
+        updateBadge('status-c', data.serviceC.status, ':3003');
+        updateBadge('status-j', data.jaegerUi.status, ':16686');
+      } catch (e) {}
+    }
+
+    function updateBadge(id, status, portText) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = `${status} ${portText}`;
+      el.className = status === 'UP' ? 'badge' : 'badge down';
+    }
+
+    async function triggerSimulation(mode) {
+      const buttons = document.querySelectorAll('.sim-btn');
+      buttons.forEach(b => b.disabled = true);
+
+      const logBox = document.getElementById('traditional-log');
+      const wfBox = document.getElementById('waterfall-preview');
+      const durBadge = document.getElementById('duration-badge');
+      const linkContainer = document.getElementById('trace-link-container');
+
+      logBox.textContent = `[Service-A] Mengirim request /api/checkout?mode=${mode} ...\nMenunggu respons dari rantai Service A -> Service B -> Service C...`;
+      durBadge.textContent = 'Running...';
+
+      try {
+        let url = `/api/checkout?mode=${mode}`;
+        if (mode === 'latency') url += '&delay=2000';
+        if (mode === 'timeout') url += '&delay=2500&timeout=1000';
+
+        const res = await fetch(url);
+        const data = await res.json();
+
+        durBadge.textContent = `Total: ${data.totalDurationMs} ms (HTTP ${res.status})`;
+
+        // Render Traditional Log problem explanation
+        if (mode === 'normal') {
+          logBox.textContent =
+`[2026-11-28] INFO [service-a] GET /api/checkout orderId=${data.orderId} status=200 duration=${data.totalDurationMs}ms
+[2026-11-28] INFO [service-b] GET /orders/create orderId=${data.orderId} status=200
+[2026-11-28] INFO [service-c] GET /payments/charge orderId=${data.orderId} status=200
+
+KESIMPULAN LOG BIASA:
+Request normal. Namun perhatikan bahwa ketiga baris log di atas terpisah di 3 server berbeda tanpa korelasi waktu antar-span.`;
+        } else if (mode === 'latency') {
+          logBox.textContent =
+`[2026-11-28] WARN [service-a] GET /api/checkout orderId=${data.orderId} status=200 duration=${data.totalDurationMs}ms (SLOW!)
+
+MASALAH PADA LOG BIASA:
+1. Log di API Gateway (Service A) hanya mencatat total waktu = ${data.totalDurationMs}ms.
+2. Dari log Service A saja, engineer TIDAK TAHU apakah kelambatan terjadi di jaringan A->B, validasi di Service B, atau query DB di Service C!
+3. Dengan Jaeger Waterfall (lihat panel kanan), langsung terlihat 95%+ waktu habis di span "payment.gateway: authorize_and_capture" milik Service C!`;
+        } else if (mode === 'error') {
+          logBox.textContent =
+`[2026-11-28] ERROR [service-a] GET /api/checkout orderId=${data.orderId} status=502 Bad Gateway
+  -> Error: Upstream Order Service returned HTTP 502
+
+MASALAH PADA LOG BIASA:
+1. User melapor gagal checkout (HTTP 502 di Service A).
+2. Log Service A menyalahkan Service B ("Upstream Order Service returned 502").
+3. Tanpa traceId yang menyatukan rantai A -> B -> C, engineer harus mencari log manual di tiap service.
+4. Di Jaeger UI, tanda seru merah (!) langsung menunjuk akar masalah (Root Cause) pada Service C: FATAL_DB_CONNECTION_RESET!`;
+        } else if (mode === 'timeout') {
+          logBox.textContent =
+`[2026-11-28] ERROR [service-a] GET /api/checkout orderId=${data.orderId} status=504 Gateway Timeout
+[2026-11-28] ERROR [service-b] Upstream request timed out after 1000ms
+
+MASALAH PADA LOG BIASA:
+1. Service B memutus koneksi pada 1000ms (HTTP 504), tetapi Service C sebenarnya MASIH berjalan di background sampai 2500ms dan tetap mengeksekusi INSERT payment_ledger!
+2. Ini menyebabkan "Ghost Transaction" (user dapat pesan gagal, tapi saldo terpotong).
+3. Di Jaeger Waterfall, fenomena ini terlihat sangat jelas: bar Service A & B berhenti di 1.0s, sedangkan bar Service C terus lanjut sampai 2.5s!`;
+        }
+
+        // Render visual mini-waterfall preview
+        renderWaterfallPreview(wfBox, mode, data.totalDurationMs);
+
+        // Show direct Jaeger Trace link
+        if (data.traceId) {
+          linkContainer.style.display = 'flex';
+          document.getElementById('trace-id-text').textContent = data.traceId;
+          document.getElementById('jaeger-trace-link').href = data.jaegerTraceUrl;
+        }
+
+        addHistoryRow(data, res.status);
+      } catch (err) {
+        logBox.textContent = `Gagal menghubungi Service A: ${err.message}`;
+      } finally {
+        buttons.forEach(b => b.disabled = false);
+      }
+    }
+
+    function renderWaterfallPreview(container, mode, totalMs) {
+      let bars = [];
+      if (mode === 'normal') {
+        bars = [
+          { name: 'service-a: GET /api/checkout', left: 0, width: 100, color: '#38bdf8', text: `${totalMs}ms` },
+          { name: '├─ service-a: gateway.auth_and_ratelimit', left: 2, width: 14, color: '#0284c7', text: '10ms' },
+          { name: '└─ service-b: GET /orders/create', left: 18, width: 80, color: '#facc15', text: `${Math.max(totalMs - 14, 45)}ms` },
+          { name: '   ├─ service-b: order.validation_and_inventory_lock', left: 20, width: 22, color: '#ca8a04', text: '18ms' },
+          { name: '   └─ service-c: GET /payments/charge', left: 44, width: 52, color: '#4ade80', text: '~52ms' },
+        ];
+      } else if (mode === 'latency') {
+        bars = [
+          { name: 'service-a: GET /api/checkout', left: 0, width: 100, color: '#38bdf8', text: `${totalMs}ms` },
+          { name: '└─ service-b: GET /orders/create', left: 1, width: 98, color: '#facc15', text: `${totalMs - 12}ms` },
+          { name: '   └─ service-c: GET /payments/charge', left: 2, width: 96, color: '#4ade80', text: `${totalMs - 30}ms` },
+          { name: '      ├─ db.query: SELECT account', left: 2, width: 2, color: '#22c55e', text: '15ms' },
+          { name: '      ├─ ⚠️ payment.gateway: authorize_and_capture (BOTTLENECK!)', left: 4, width: 92, color: '#f59e0b', text: '2000ms (96% Waktu!)' },
+          { name: '      └─ db.query: INSERT payment_ledger', left: 96, width: 2, color: '#22c55e', text: '12ms' },
+        ];
+      } else if (mode === 'error') {
+        bars = [
+          { name: '❌ service-a: GET /api/checkout [HTTP 502]', left: 0, width: 100, color: '#ef4444', text: `${totalMs}ms (Cascading Error)` },
+          { name: '└─ ❌ service-b: GET /orders/create [HTTP 502]', left: 12, width: 86, color: '#ef4444', text: `${Math.max(totalMs - 12, 65)}ms (Cascading Error)` },
+          { name: '   ├─ ✅ service-b: order.validation_and_inventory_lock', left: 14, width: 22, color: '#eab308', text: '18ms (OK)' },
+          { name: '   └─ 💥 service-c: GET /payments/charge [HTTP 500 - ROOT CAUSE]', left: 38, width: 58, color: '#dc2626', text: 'FATAL_DB_CONNECTION_RESET' },
+        ];
+      } else if (mode === 'timeout') {
+        bars = [
+          { name: '❌ service-a: GET /api/checkout [HTTP 504 Timeout]', left: 0, width: 42, color: '#ef4444', text: '~1030ms (Aborted)' },
+          { name: '└─ ⏱️ service-b: GET /orders/create [Timeout at 1000ms]', left: 1, width: 41, color: '#a855f7', text: '1000ms (Timeout Cut!)' },
+          { name: '   └─ 👻 service-c: GET /payments/charge (Masih jalan di background!)', left: 2, width: 98, color: '#f59e0b', text: '2530ms (Orphaned Span!)' },
+        ];
+      }
+
+      container.innerHTML = bars.map(b => `
+        <div class="wf-row">
+          <div class="wf-label">
+            <span>${b.name}</span>
+            <span style="color:${b.color}; font-weight:700;">${b.text}</span>
+          </div>
+          <div class="wf-track">
+            <div class="wf-bar" style="left:${b.left}%; width:${b.width}%; background:${b.color};"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addHistoryRow(data, status) {
+      const tbody = document.getElementById('history-body');
+      const timeStr = new Date().toLocaleTimeString('id-ID');
+      const badgeColor = status >= 500 ? '#7f1d1d' : (data.mode === 'latency' ? '#78350f' : '#064e3b');
+      const textColor = status >= 500 ? '#fca5a5' : (data.mode === 'latency' ? '#fde68a' : '#34d399');
+
+      historyRows.unshift(`
+        <tr>
+          <td>${timeStr}</td>
+          <td><code>${data.orderId}</code></td>
+          <td><span class="pill" style="background:${badgeColor}; color:${textColor};">${data.mode.toUpperCase()}</span></td>
+          <td><b>HTTP ${status}</b></td>
+          <td><b>${data.totalDurationMs} ms</b></td>
+          <td>
+            <a href="${data.jaegerTraceUrl}" target="_blank" style="color:#38bdf8; font-family:monospace; font-weight:600;">
+              ${data.traceId} ↗
+            </a>
+          </td>
+        </tr>
+      `);
+      tbody.innerHTML = historyRows.slice(0, 10).join('');
+    }
+
+    checkHealth();
+    setInterval(checkHealth, 5000);
+  </script>
+</body>
+</html>
