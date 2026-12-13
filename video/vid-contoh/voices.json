@@ -1,0 +1,46 @@
+{
+  "clips": [
+    {
+      "id": "n1",
+      "voice": "am_michael",
+      "text": "In a small village, the water tap by the road has stopped working.",
+      "volume": 1.0,
+      "seconds": 3.947
+    },
+    {
+      "id": "k1",
+      "voice": "bm_george",
+      "text": "The tap is dry again!",
+      "volume": 0.75,
+      "seconds": 1.941
+    },
+    {
+      "id": "n2",
+      "voice": "am_michael",
+      "text": "Sari, the field officer, writes it down, with the place and a photo.",
+      "volume": 1.0,
+      "seconds": 4.395
+    },
+    {
+      "id": "n3",
+      "voice": "am_michael",
+      "text": "The report travels to the office, where a checker looks at it.",
+      "volume": 1.0,
+      "seconds": 3.605
+    },
+    {
+      "id": "v1",
+      "voice": "bf_emma",
+      "text": "Clear and complete.",
+      "volume": 0.65,
+      "seconds": 1.429
+    },
+    {
+      "id": "n4",
+      "voice": "am_michael",
+      "text": "Two days later, the water runs again.",
+      "volume": 1.0,
+      "seconds": 2.368
+    }
+  ]
+}

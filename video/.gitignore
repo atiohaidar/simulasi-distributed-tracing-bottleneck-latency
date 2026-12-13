@@ -1,0 +1,11 @@
+# hasil build dan alat: semuanya bisa dibuat ulang (lihat SKILL.md)
+node_modules/
+tts-venv/
+out/
+.hyperframes/
+vid-*/index.html
+vid-*/assets/
+*.mp4
+*.wav
+__pycache__/
+*.pyc

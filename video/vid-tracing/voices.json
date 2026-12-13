@@ -1,0 +1,151 @@
+{
+  "clips": [
+    {
+      "id": "n1",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Budi taps Checkout on his phone to pay for an order. And then, he waits.",
+      "seconds": 4.608
+    },
+    {
+      "id": "k1",
+      "voice": "bm_george",
+      "volume": 0.75,
+      "text": "Why is it so slow?",
+      "seconds": 1.6
+    },
+    {
+      "id": "n2",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Behind that one tap, three small services pass the order along.",
+      "seconds": 4.331
+    },
+    {
+      "id": "n3",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "The gateway, the order service, and the payment service, with its database.",
+      "seconds": 4.245
+    },
+    {
+      "id": "n4",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Sari, the engineer, opens the logs. Each service writes its own notes, in its own file.",
+      "seconds": 5.867
+    },
+    {
+      "id": "n5",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "The gateway only says: checkout took two seconds. But where did the time go?",
+      "seconds": 4.928
+    },
+    {
+      "id": "s1",
+      "voice": "bf_emma",
+      "volume": 0.65,
+      "text": "Slow, but where?",
+      "seconds": 1.173
+    },
+    {
+      "id": "n6",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Distributed tracing gives every request one trace I-dee, carried in a header from service to service.",
+      "seconds": 6.699
+    },
+    {
+      "id": "n7",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Each step records a span: when it started, and how long it took.",
+      "seconds": 4.053
+    },
+    {
+      "id": "n8",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Put the spans together, and you get a waterfall.",
+      "seconds": 2.859
+    },
+    {
+      "id": "n9",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Now the slow step stands out. The payment call used two of the two point one seconds.",
+      "seconds": 5.376
+    },
+    {
+      "id": "s2",
+      "voice": "bf_emma",
+      "volume": 0.65,
+      "text": "Found it. Payment!",
+      "seconds": 1.301
+    },
+    {
+      "id": "n10",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Next, the payment database runs out of connections, and fails.",
+      "seconds": 3.947
+    },
+    {
+      "id": "n11",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "The order service fails because of it, and so does the gateway.",
+      "seconds": 3.84
+    },
+    {
+      "id": "n12",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "The gateway log blames the order service. The trace points to the first red span: the root cause.",
+      "seconds": 6.507
+    },
+    {
+      "id": "n13",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "One more case. The order service waits only one second, then gives up.",
+      "seconds": 4.544
+    },
+    {
+      "id": "n14",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "But payment keeps working alone, until two and a half seconds. A ghost transaction.",
+      "seconds": 5.184
+    },
+    {
+      "id": "s3",
+      "voice": "bf_emma",
+      "volume": 0.65,
+      "text": "The payment still went through!",
+      "seconds": 1.579
+    },
+    {
+      "id": "n15",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "In this project, Open Telemetry runs inside each service, and sends every span to Yay-ger.",
+      "seconds": 6.656
+    },
+    {
+      "id": "n16",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Yay-ger draws the waterfall. A dashboard with four buttons plays each case: normal, slow, failing, and timing out.",
+      "seconds": 8.043
+    },
+    {
+      "id": "n17",
+      "voice": "am_michael",
+      "volume": 1.0,
+      "text": "Find the slow step, fix it, and Budi's checkout is quick again.",
+      "seconds": 4.096
+    }
+  ]
+}
